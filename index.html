@@ -42,7 +42,8 @@ body{font-family:"Segoe UI",Arial,sans-serif;background:var(--bg);color:var(--in
 
 /* ---------- layout ---------- */
 #wrap{display:flex;gap:14px;padding:14px;align-items:flex-start}
-#form{width:430px;min-width:430px}
+#form{width:100%;min-width:0}
+#form.narrow{width:430px;min-width:430px}
 #previewPane{flex:1;display:flex;justify-content:center}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;
   padding:14px;margin-bottom:12px}
@@ -147,6 +148,16 @@ input.bad,textarea.bad,select.bad{border-color:var(--bad);background:#fff3f2}
 .sign{height:95px}
 /* pre-line keeps the Enter key's line breaks while still wrapping long lines */
 .pre{white-space:pre-line}
+
+/* Narrow windows: stack the bill under the form instead of clipping it.
+   Side by side needs 28 (padding) + 430 (form) + 14 (gap) + 794 (A4 sheet)
+   = 1266px, and a vertical scrollbar eats ~15 more. 1340 leaves real headroom
+   rather than sitting on the boundary, where the sheet loses a few pixels. */
+@media screen and (max-width:1340px){
+  #wrap{flex-direction:column;align-items:center}
+  #form,#form.narrow{width:100%;min-width:0;max-width:860px}
+  #previewPane{width:100%;overflow-x:auto}
+}
 
 /* ============================================================
    PRINT  —  only the invoice sheet goes to paper
@@ -1003,8 +1014,7 @@ function showTab(t){
   document.querySelectorAll('.tabbtn').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
   document.querySelectorAll('.tabpane').forEach(p=>p.style.display=(p.dataset.pane===t)?'':'none');
   $('previewPane').style.display=(t==='bill')?'flex':'none';
-  $('form').style.width=(t==='bill')?'430px':'100%';
-  $('form').style.minWidth=(t==='bill')?'430px':'0';
+  $('form').classList.toggle('narrow', t==='bill');
   /* the preview is measurable again — redo the page fit it had to skip */
   if(t==='bill') fitToPage();
 }

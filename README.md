@@ -32,6 +32,30 @@ A real printed output is in [`docs/sample-printed-bill.pdf`](docs/sample-printed
 Press **Save** to keep the bill. Saved bills can be re-opened, re-printed, or duplicated
 from the **Saved Bills** tab.
 
+## Download the .exe (easiest for the shop)
+
+**[Download RTGS Bill.exe](../../releases/latest)** — about 8 MB, no installer, no admin
+rights. Put it on the Desktop and double-click it.
+
+It opens in its own window with no address bar or tabs, like an ordinary program, and
+**works with no internet**.
+
+> **First run shows a blue "Windows protected your PC" box.**
+> Click **More info** → **Run anyway**. This appears because the file is not code-signed;
+> a certificate costs roughly ₹15,000–30,000 a year. It appears once per computer.
+
+### What the .exe actually does
+
+It is a small launcher, not a bundled browser. On each run it copies the app into
+`%LOCALAPPDATA%\RTGS Bill\` and opens it in Edge or Chrome in **app mode**
+(`--app=file:///…`). That keeps the download at ~8 MB instead of the ~150 MB an Electron
+bundle needs, and — importantly — it uses the browser's **normal profile**, so bills saved
+before switching to the .exe are still there. All `file://` pages share one storage origin,
+which was verified rather than assumed.
+
+To update: replace the .exe and run it. Saved bills are untouched, because they live in the
+browser profile, not in the file.
+
 ### To keep it permanently on the laptop
 
 **Option 1 — install it as an app (recommended).** Open the Netlify URL in Edge or Chrome,
@@ -43,12 +67,16 @@ window with no address bar, exactly like an installed program. After the first v
 shortcut)*. This always works, but it opens as a browser tab: the "Install as an app" option
 is not offered for `file://` paths, only over `https://`.
 
-### Why not a .exe
+### Three ways to run it, same app
 
-An `.exe` would wrap a whole browser around the same HTML for no new function, and an
-unsigned one triggers *"Windows protected your PC"* on first run plus occasional antivirus
-false positives. A code-signing certificate to remove that costs roughly ₹15,000–30,000 a
-year. Installing it as an app gives the same desktop icon and window with none of that.
+| | Install | Internet | Notes |
+|---|---|---|---|
+| **.exe** | download, double-click | never needed | SmartScreen warning once |
+| **Web URL** | none | first visit only | installable as an app from the browser menu |
+| **index.html** | none | never needed | opens as a browser tab |
+
+All three store bills in the same place — the browser's localStorage for `file://` or for
+the site origin. The .exe and the local file share that storage; the web URL has its own.
 
 ---
 
@@ -230,6 +258,9 @@ reaches the shop on the next load rather than waiting for a browser cache to exp
 
 * `index.html` — the whole application. Plain HTML, CSS and JavaScript. No build step,
   no dependencies, no server.
+* `launcher.py` + `build_exe.py` — builds `dist/RTGS Bill.exe` with PyInstaller:
+  `pip install pyinstaller pillow && python build_exe.py`
+* `make_docs.py` — regenerates every image in `docs/` from the live app
 * `test_e2e.py` — end-to-end tests driven through a real browser with Playwright.
 
 ```bash
@@ -237,7 +268,7 @@ pip install playwright && playwright install chromium
 python test_e2e.py
 ```
 
-**136/136 checks pass.** What they cover:
+**155/155 checks pass.** What they cover:
 
 | | |
 |---|---|
@@ -251,6 +282,8 @@ python test_e2e.py
 | H | sample data loads; amount-in-words at 2.5 lakh, 1 crore, 10 crore and 1000 crore |
 | I | served over http: manifest valid, icons reachable, service worker active, and the app still loads **and calculates** with the network switched off |
 | J | the Enter key starts a new line in the multi-line boxes and on the printed bill; Enter does nothing in single-line boxes; the bill still fits one page |
+| L | a 1050px window stacks the bill under the form instead of clipping it, and 1280 / 1300 / 1366px windows do not clip either |
+| M | the .exe launcher installs to `%LOCALAPPDATA%`, is re-runnable, finds Edge/Chrome, and the built exe is a sane size |
 | K | font and size changes apply and persist, every size scales together, the bold hierarchy is correct, classic mode restores the heavy bold, reset works, TAX INVOICE is centred on the bill to within 2px, and the bill still fits one A4 page at the largest size |
 
 On a machine where the already-downloaded Chromium is a newer revision than the one the

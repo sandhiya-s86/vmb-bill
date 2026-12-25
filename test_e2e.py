@@ -621,6 +621,100 @@ def test_typography(page):
     check("reset restores the professional bold style", not rst["classic"])
 
 
+def test_narrow_window(browser):
+    """A small window (1366x768 laptop, or the .exe app window) must not clip the bill."""
+    print("\n[L] Narrow window stacks instead of clipping")
+    ctx = browser.new_context(viewport={"width": 1050, "height": 740})
+    page = ctx.new_page()
+    try:
+        fresh(page)
+        fill_buyer(page)
+        fill_item(page, weight="15.280", amount="140000")
+        page.wait_for_timeout(300)
+
+        m = page.evaluate("""() => {
+            const sh = document.getElementById('sheet').getBoundingClientRect();
+            const fm = document.getElementById('form').getBoundingClientRect();
+            return {
+                stacked: sh.top >= fm.top + fm.height - 2,
+                sheetLeft: Math.round(sh.left),
+                sheetRight: Math.round(sh.right),
+                vw: window.innerWidth,
+                bodyOverflow: document.documentElement.scrollWidth - window.innerWidth,
+            };
+        }""")
+        check("preview moves below the form", m["stacked"],
+              f"sheet.top vs form bottom — sheetLeft={m['sheetLeft']}")
+        check("no horizontal page scroll", m["bodyOverflow"] <= 0,
+              f"{m['bodyOverflow']}px wider than the window")
+        check("the bill is not cut off at the left edge", m["sheetLeft"] >= -1,
+              f"sheetLeft={m['sheetLeft']}")
+        eq("totals still correct in a narrow window", sheet(page, "tFigure"), "140000.00")
+
+        # and printing from a narrow window is still one A4 page
+        page.emulate_media(media="print")
+        page.wait_for_timeout(300)
+        h = page.evaluate("document.querySelector('.inv').getBoundingClientRect().height")
+        check(f"narrow window still prints one A4 page ({h:.0f}px)",
+              500 < h <= A4_PRINTABLE_PX, f"{h:.0f}px")
+        page.emulate_media(media="screen")
+    finally:
+        ctx.close()
+
+    # Borderline widths are where this actually broke: side-by-side needs
+    # ~1266px plus a scrollbar, so just over 1280 used to clip the sheet.
+    for w in (1300, 1366, 1280):
+        c2 = browser.new_context(viewport={"width": w, "height": 820})
+        pg = c2.new_page()
+        try:
+            fresh(pg)
+            fill_buyer(pg)
+            fill_item(pg, weight="15.280", amount="140000")
+            pg.wait_for_timeout(250)
+            g = pg.evaluate("""() => {
+                const sh = document.getElementById('sheet').getBoundingClientRect();
+                return {left: Math.round(sh.left), right: Math.round(sh.right),
+                        vw: document.documentElement.clientWidth};
+            }""")
+            check(f"bill not clipped at {w}px wide",
+                  g["left"] >= -1 and g["right"] <= g["vw"] + 1,
+                  f"sheet spans {g['left']}..{g['right']} in {g['vw']}px")
+        finally:
+            c2.close()
+
+
+def test_launcher():
+    """The .exe launcher logic: where it installs and what it opens."""
+    print("\n[M] Windows .exe launcher")
+    import importlib.util, os as _os
+    spec = importlib.util.spec_from_file_location("launcher", HERE / "launcher.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+
+    target = mod.app_dir()
+    check("installs under LOCALAPPDATA, not a temp folder",
+          "Temp" not in str(target) and str(target).endswith("RTGS Bill"), str(target))
+
+    installed = mod.install()
+    check("index.html is installed", installed.exists(), str(installed))
+    for name in mod.FILES:
+        check(f"{name} installed", (target / name).exists())
+
+    # A stable path matters: the browser keys saved bills to the file:// origin,
+    # so a fresh temp dir each run would be fine for data but confusing for the
+    # user; a stable one also lets a new .exe replace the old files in place.
+    again = mod.install()
+    eq("re-running installs to the same path", str(again), str(installed))
+
+    br = mod.find_browser()
+    check("finds Edge or Chrome to open in app mode", br is not None and _os.path.exists(br), str(br))
+
+    exe = HERE / "dist" / "RTGS Bill.exe"
+    if exe.exists():
+        mb = exe.stat().st_size / 1024 / 1024
+        check(f"built exe exists and is a sane size ({mb:.1f} MB)", 3 < mb < 60, f"{mb:.1f} MB")
+
+
 def test_pwa(browser):
     """Served over http (as Netlify will): installable, and works offline."""
     print("\n[I] Installable app + offline (served over http)")
@@ -719,9 +813,11 @@ def main():
         for t in (test_numbers, test_rate_mode, test_overflow, test_validation,
                   test_numbering_and_history, test_settings_and_backup,
                   test_print_layout, test_sample_data, test_multiline,
-                  test_typography, test_pwa):
-            if t is test_pwa:
+                  test_typography, test_narrow_window, test_launcher, test_pwa):
+            if t in (test_pwa, test_narrow_window):
                 t(b)                                    # needs its own context
+            elif t is test_launcher:
+                t()                                     # no browser at all
             elif t is test_settings_and_backup:
                 t(b.new_page(viewport={"width": 1680, "height": 1200}))
             else:
