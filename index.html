@@ -16,6 +16,9 @@
   --bg:#eef1f5; --panel:#fff; --line:#d3d9e0; --ink:#1b2430;
   --muted:#6b7684; --brand:#8a1538; --brand-dk:#6d1029;
   --ok:#0a7d3c; --bad:#c0392b; --warn:#b8860b;
+  /* bill typography — changed from Shop Settings, everything else scales in em */
+  --inv-font:Arial,Helvetica,sans-serif;
+  --inv-size:11.5px;
 }
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
@@ -101,8 +104,8 @@ input.bad,textarea.bad,select.bad{border-color:var(--bad);background:#fff3f2}
    ============================================================ */
 #sheet{background:#fff;width:210mm;min-height:297mm;padding:9mm 8mm;
   box-shadow:0 3px 14px rgba(0,0,0,.16);overflow:hidden}
-.inv{border:1.6px solid #000;font-family:Arial,Helvetica,sans-serif;color:#000;
-  font-size:11.5px;width:100%}
+.inv{border:1.6px solid #000;font-family:var(--inv-font);color:#000;
+  font-size:var(--inv-size);width:100%}
 .inv table{width:100%;border-collapse:collapse;table-layout:fixed}
 /* overflow-wrap:anywhere is load-bearing: the table is table-layout:fixed, so a
    long unbroken string would otherwise shoot straight out of the page. */
@@ -112,19 +115,28 @@ input.bad,textarea.bad,select.bad{border-color:var(--bad);background:#fff3f2}
 .c{text-align:center}.r{text-align:right}.b{font-weight:bold}
 .num{font-variant-numeric:tabular-nums}
 
-.hdr-copies{font-size:9px;text-align:right;line-height:1.35}
-.hdr-title{font-size:17px;font-weight:bold;text-align:center;letter-spacing:.5px}
-.seller-name{font-size:13px;font-weight:bold;letter-spacing:-.1px}
-.seller-line{font-size:11.5px;font-weight:bold;line-height:1.35}
-.billed-lbl{font-size:9.5px;font-weight:bold;background:#fff}
-.buyer-name{font-size:13px;font-weight:bold}
+/* All sizes are em, so one base size in Settings scales the whole bill. */
+.hdr-copies{font-size:.78em;text-align:right;line-height:1.35}
+.hdr-title{font-size:1.52em;font-weight:bold;text-align:center;letter-spacing:1.2px}
+.seller-name{font-size:1.18em;font-weight:bold;letter-spacing:-.1px}
+.seller-line{font-size:1em;font-weight:normal;line-height:1.4}
+.billed-lbl{font-size:.82em;font-weight:bold;background:#fff;letter-spacing:.3px}
+.buyer-name{font-size:1.15em;font-weight:bold}
+/* heading / label vs value: labels carry the weight, data stays normal */
+.lbl{font-weight:bold}
+.metarow{line-height:1.45}
+/* "classic" restores the heavier all-bold look of the original Excel bill */
+.inv.classic .seller-line,
+.inv.classic .itemsbody .prod,
+.inv.classic #pBGstin,
+.inv.classic #pBAddr{font-weight:bold}
 /* min-height, not height: holds its shape while empty but grows with long
    addresses instead of clipping them. */
 .buyer-box{line-height:1.5;min-height:78px}
 /* The receiver block must wrap at the same right-hand edge as the shop address
    above it (columns 1-4 = 46%), instead of running the full width of the bill. */
 .buyer-box>div{max-width:46%}
-.ith{font-size:11px;font-weight:bold;text-align:center;line-height:1.25}
+.ith{font-size:.95em;font-weight:bold;text-align:center;line-height:1.25;letter-spacing:.2px}
 .itemsbody td{height:17px}
 .fillrow td{height:430px}
 .sign{height:95px}
@@ -268,6 +280,33 @@ input.bad,textarea.bad,select.bad{border-color:var(--bad);background:#fff3f2}
     </div>
     <div class="hint" style="margin-top:10px">Take a backup once a month and keep the file in OneDrive — it holds every bill and buyer.</div>
   </div>
+
+  <div class="card tabpane panelwide" data-pane="set" style="display:none">
+    <h2>Bill Font &amp; Text</h2>
+    <div class="hint" style="margin-top:0">Changes show on the bill straight away and are saved automatically.</div>
+    <label>Font</label>
+    <select id="sFont">
+      <option value="Arial,Helvetica,sans-serif">Arial — same as the old bill</option>
+      <option value="Calibri,Candara,Segoe UI,sans-serif">Calibri — softer, modern</option>
+      <option value="Segoe UI,Tahoma,sans-serif">Segoe UI — clean</option>
+      <option value="Tahoma,Verdana,sans-serif">Tahoma — wide, very readable</option>
+      <option value="Verdana,Geneva,sans-serif">Verdana — widest</option>
+      <option value="Times New Roman,Times,serif">Times New Roman — traditional</option>
+      <option value="Georgia,Cambria,serif">Georgia — traditional, rounder</option>
+      <option value="Cambria,Georgia,serif">Cambria — formal serif</option>
+    </select>
+    <label>Text size — <span id="sSizeVal">11.5 px</span></label>
+    <input id="sSize" type="range" min="9" max="14" step="0.5" style="padding:0">
+    <div class="hint">Everything on the bill scales together. Smaller text leaves more room for long addresses.</div>
+    <label>Bold style</label>
+    <select id="sBold">
+      <option value="headings">Headings bold, details normal — professional</option>
+      <option value="classic">Everything bold — like the old Excel bill</option>
+    </select>
+    <div style="margin-top:12px">
+      <button id="btnResetStyle" class="mini" onclick="resetStyle()">Reset to default</button>
+    </div>
+  </div>
 </div>
 
 <!-- ================= PREVIEW COLUMN ================= -->
@@ -298,14 +337,14 @@ input.bad,textarea.bad,select.bad{border-color:var(--bad);background:#fff3f2}
             <div class="seller-line" id="pAddr1">49/2,Ground Floor, Muthu Vinayagar Kovil</div>
             <div class="seller-line" id="pAddr2">Street, Coimbatore- 641001, Tamilnadu(33)</div>
             <div class="seller-line" id="pMobile">Mobile: 9894255325</div>
-            <div class="seller-line" style="font-size:12.5px" id="pGstin">GSTIN: 33AWZPS7804F1ZY</div>
+            <div class="seller-line" style="font-size:1.05em"><span class="lbl">GSTIN:</span> <span id="pGstin">33AWZPS7804F1ZY</span></div>
           </td>
           <td colspan="5" style="border-left:0">
-            <div class="b" id="pInvNo">INVOICE NO : VMB/25-26/027</div>
-            <div class="b" style="margin-top:3px" id="pDate">DATE :&nbsp; 28/03/2025</div>
-            <div style="height:14px"></div>
-            <div class="b pre" id="pPlace">PLACE TO SUPPLY TO :</div>
-            <div class="b" id="pRev">TAX IS PAYABLE ON REVERSE CHARGE :</div>
+            <div class="metarow"><span class="lbl">INVOICE NO :</span> <span id="pInvNo"></span></div>
+            <div class="metarow"><span class="lbl">DATE :</span> <span id="pDate"></span></div>
+            <div style="height:12px"></div>
+            <div class="metarow"><span class="lbl">PLACE TO SUPPLY TO :</span> <span class="pre" id="pPlace"></span></div>
+            <div class="metarow"><span class="lbl">TAX IS PAYABLE ON REVERSE CHARGE :</span> <span id="pRev"></span></div>
           </td>
         </tr>
 
@@ -313,11 +352,10 @@ input.bad,textarea.bad,select.bad{border-color:var(--bad);background:#fff3f2}
         <tr><td colspan="9" class="billed-lbl" style="border-bottom:0">Details of Receiver (Billed To)</td></tr>
         <tr>
           <td colspan="9" class="buyer-box" style="border-top:0">
-            <div class="buyer-name pre" id="pBName">SAMPLE JEWELLERS</div>
-            <div class="pre" id="pBAddr">12, Example Street,
-Coimbatore - 641001.</div>
-            <div class="b" style="font-size:12.5px" id="pBGstin">GSTIN: 33ABCDE1234F1Z5</div>
-            <div id="pBState">State Code :&nbsp; (33) Tamil Nadu</div>
+            <div class="buyer-name pre" id="pBName"></div>
+            <div class="pre" id="pBAddr"></div>
+            <div id="pBGstinRow" style="font-size:1.05em"><span class="lbl">GSTIN:</span> <span id="pBGstin"></span></div>
+            <div id="pBStateRow"><span class="lbl">State Code :</span> <span id="pBState"></span></div>
           </td>
         </tr>
 
@@ -339,12 +377,12 @@ Coimbatore - 641001.</div>
         <!-- totals -->
         <tr class="b num">
           <td colspan="2">Total</td>
-          <td class="c" id="tWeight">15.280</td>
-          <td class="c" id="tRate">8895.42</td>
-          <td class="c" id="tTaxable">135922.00</td>
-          <td class="c" id="tCgst">2039.00</td>
-          <td class="c" id="tSgst">2039.00</td>
-          <td class="c" id="tIgst"></td>
+          <td class="r" id="tWeight">15.280</td>
+          <td class="r" id="tRate">8895.42</td>
+          <td class="r" id="tTaxable">135922.00</td>
+          <td class="r" id="tCgst">2039.00</td>
+          <td class="r" id="tSgst">2039.00</td>
+          <td class="r" id="tIgst"></td>
           <td class="r" id="tAmount">140000.00</td>
         </tr>
         <tr>
@@ -387,7 +425,10 @@ const DEFAULT_SETTINGS={
   sign:'For Vel Murugan Bullions',
   prefix:'VMB',
   gstRate:3,
-  homeState:'33'
+  homeState:'33',
+  fontFamily:'Arial,Helvetica,sans-serif',
+  fontSize:11.5,
+  boldStyle:'headings'
 };
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
 const save=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
@@ -582,6 +623,10 @@ function fitToPage(){
   fill.style.display='';
   tds.forEach(td=>td.style.height='0px');          // measure with no filler at all
   const bare=inv.getBoundingClientRect().height;
+  /* The preview is hidden on the other tabs, where every measurement is 0.
+     Fitting against 0 would hand the filler the whole page and push the bill
+     onto a second sheet, so defer; showTab('bill') re-fits when it reappears. */
+  if(bare<=0) return;
   const extra=A4_CONTENT_PX-8-bare;                // 8px safety against rounding
   if(extra<MIN_FILL){                              // content already fills the page
     fill.style.display='none';
@@ -601,15 +646,15 @@ function render(){
   $('pAddr1').textContent  = S.addr1;
   $('pAddr2').textContent  = S.addr2;
   $('pMobile').textContent = S.mobile;
-  $('pGstin').textContent  = 'GSTIN: '+S.gstin;
+  $('pGstin').textContent  = S.gstin;
   $('pSign').textContent   = S.sign;
 
   /* ---- meta ---- */
-  $('pInvNo').textContent  = 'INVOICE NO : '+($('invNo').value||'');
+  $('pInvNo').textContent  = $('invNo').value||'';
   const d=$('invDate').value;
-  $('pDate').textContent   = 'DATE :  '+(d?d.split('-').reverse().join('/'):'');
-  $('pPlace').textContent  = 'PLACE TO SUPPLY TO : '+($('placeSupply').value||'');
-  $('pRev').textContent    = 'TAX IS PAYABLE ON REVERSE CHARGE : '+($('revCharge').value==='Yes'?'Yes':'');
+  $('pDate').textContent   = d?d.split('-').reverse().join('/'):'';
+  $('pPlace').textContent  = $('placeSupply').value||'';
+  $('pRev').textContent    = $('revCharge').value==='Yes'?'Yes':'';
 
   /* copy highlight */
   const ct=$('copyType').value;
@@ -636,8 +681,10 @@ function render(){
   }
   $('pBName').textContent  = nm.value;
   $('pBAddr').textContent  = $('bAddr').value||'';
-  $('pBGstin').textContent = gst?('GSTIN: '+gst):'';
-  $('pBState').textContent = stName?('State Code :  ('+code+') '+stName):'';
+  $('pBGstin').textContent = gst;
+  $('pBGstinRow').style.display = gst?'':'none';
+  $('pBState').textContent = stName?('('+code+') '+stName):'';
+  $('pBStateRow').style.display = stName?'':'none';
 
   /* ---- items ---- */
   const igst=isIgst();
@@ -652,15 +699,15 @@ function render(){
     const tr=document.createElement('tr');
     tr.innerHTML=
       `<td class="c">${i+1}</td>`+
-      `<td class="b"><div class="pre">${esc(it.product)}</div>`+
+      `<td><div class="pre prod">${esc(it.product)}</div>`+
         (it.hsn?`<div style="padding-left:12px">HSN Code :</div><div style="padding-left:12px">${esc(it.hsn)}</div>`:'')+`</td>`+
-      `<td class="num">${c.weight?n3(c.weight):''}</td>`+
-      `<td class="num">${c.rate?n2(c.rate):''}</td>`+
-      `<td class="num">${c.taxable?n2(c.taxable):''}</td>`+
-      `<td class="num">${c.cgst?n2(c.cgst):''}</td>`+
-      `<td class="num">${c.sgst?n2(c.sgst):''}</td>`+
-      `<td class="num">${c.igst?n2(c.igst):''}</td>`+
-      `<td class="num">${c.amount?n2(c.amount):''}</td>`;
+      `<td class="num r">${c.weight?n3(c.weight):''}</td>`+
+      `<td class="num r">${c.rate?n2(c.rate):''}</td>`+
+      `<td class="num r">${c.taxable?n2(c.taxable):''}</td>`+
+      `<td class="num r">${c.cgst?n2(c.cgst):''}</td>`+
+      `<td class="num r">${c.sgst?n2(c.sgst):''}</td>`+
+      `<td class="num r">${c.igst?n2(c.igst):''}</td>`+
+      `<td class="num r">${c.amount?n2(c.amount):''}</td>`;
     tb.appendChild(tr);
 
     /* the little green explanation under each item in the form */
@@ -885,17 +932,48 @@ function renderBuyers(){
     </div>`).join('');
 }
 
+/* ---- bill typography ----------------------------------------------------
+   One base size drives everything: all the bill's own sizes are in em, so
+   changing it scales the whole document and fitToPage() re-fits the page.
+-------------------------------------------------------------------------- */
+function applyStyle(){
+  const r=document.documentElement.style;
+  r.setProperty('--inv-font', S.fontFamily);
+  r.setProperty('--inv-size', S.fontSize+'px');
+  document.querySelector('.inv').classList.toggle('classic', S.boldStyle==='classic');
+  const v=$('sSizeVal'); if(v) v.textContent=S.fontSize+' px';
+  fitToPage();                      /* taller/shorter text changes the fit */
+}
+function styleChanged(){
+  S.fontFamily=$('sFont').value;
+  S.fontSize=parseFloat($('sSize').value)||11.5;
+  S.boldStyle=$('sBold').value;
+  save(K_SET,S);
+  applyStyle();
+}
+function resetStyle(){
+  S.fontFamily=DEFAULT_SETTINGS.fontFamily;
+  S.fontSize=DEFAULT_SETTINGS.fontSize;
+  S.boldStyle=DEFAULT_SETTINGS.boldStyle;
+  save(K_SET,S);
+  $('sFont').value=S.fontFamily; $('sSize').value=S.fontSize; $('sBold').value=S.boldStyle;
+  applyStyle(); toast('Font and text reset to default');
+}
+
 /* ---- settings ---- */
 function fillSettings(){
   $('sName').value=S.name; $('sAddr1').value=S.addr1; $('sAddr2').value=S.addr2;
   $('sMobile').value=S.mobile; $('sGstin').value=S.gstin; $('sSign').value=S.sign;
   $('sPrefix').value=S.prefix; $('sGst').value=S.gstRate; $('sStateCode').value=S.homeState;
+  $('sFont').value=S.fontFamily; $('sSize').value=S.fontSize; $('sBold').value=S.boldStyle;
+  applyStyle();
 }
 function saveSettings(){
   S={name:$('sName').value,addr1:$('sAddr1').value,addr2:$('sAddr2').value,
      mobile:$('sMobile').value,gstin:$('sGstin').value.toUpperCase(),sign:$('sSign').value,
      prefix:$('sPrefix').value.trim()||'VMB',gstRate:num($('sGst').value)||3,
-     homeState:($('sStateCode').value||'33').trim()};
+     homeState:($('sStateCode').value||'33').trim(),
+     fontFamily:S.fontFamily,fontSize:S.fontSize,boldStyle:S.boldStyle};
   save(K_SET,S); render(); toast('Shop settings saved');
 }
 
@@ -934,6 +1012,8 @@ function showTab(t){
   $('previewPane').style.display=(t==='bill')?'flex':'none';
   $('form').style.width=(t==='bill')?'430px':'100%';
   $('form').style.minWidth=(t==='bill')?'430px':'0';
+  /* the preview is measurable again — redo the page fit it had to skip */
+  if(t==='bill') fitToPage();
 }
 document.querySelectorAll('.tabbtn').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
 
@@ -954,9 +1034,14 @@ if('serviceWorker' in navigator && location.protocol.startsWith('http')){
   window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 }
 
+['sFont','sSize','sBold'].forEach(id=>{
+  $(id).addEventListener('input',styleChanged);
+  $(id).addEventListener('change',styleChanged);
+});
+
 /* ---- boot ---- */
 fillSettings(); renderBuyers(); renderHistory();
-newBill(); growAll();
+newBill(); growAll(); applyStyle();
 </script>
 </body>
 </html>

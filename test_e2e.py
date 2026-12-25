@@ -488,6 +488,114 @@ def test_multiline(page):
     page.emulate_media(media="screen")
 
 
+def test_typography(page):
+    """Font/size are customisable; headings bold, details normal; still A4."""
+    print("\n[K] Font, text size and bold hierarchy")
+    fresh(page)
+    fill_buyer(page)
+    fill_item(page, weight="15.280", amount="140000")
+
+    w = page.evaluate("""() => {
+        const g = (sel, prop) => getComputedStyle(document.querySelector(sel))[prop];
+        return {
+            title:   g('.hdr-title', 'fontWeight'),
+            shopName:g('.seller-name', 'fontWeight'),
+            shopAddr:g('.seller-line', 'fontWeight'),
+            colHead: g('.ith', 'fontWeight'),
+            label:   g('.lbl', 'fontWeight'),
+            invNo:   g('#pInvNo', 'fontWeight'),
+            buyerNm: g('.buyer-name', 'fontWeight'),
+            buyerAd: g('#pBAddr', 'fontWeight'),
+            product: g('.itemsbody .prod', 'fontWeight'),
+        };
+    }""")
+    bold = lambda v: int(v) >= 600
+    for k in ("title", "shopName", "colHead", "label", "buyerNm"):
+        check(f"heading is bold: {k}", bold(w[k]), w[k])
+    for k in ("shopAddr", "invNo", "buyerAd", "product"):
+        check(f"detail is normal weight: {k}", not bold(w[k]), w[k])
+
+    # labels and values are separate, so the value is not bolded with the label
+    eq("invoice number value carries no label text", sheet(page, "pInvNo"),
+       page.input_value("#invNo"))
+
+    # change the font
+    page.click('.tabbtn[data-tab="set"]')
+    page.wait_for_timeout(150)
+    page.select_option("#sFont", "Georgia,Cambria,serif")
+    page.wait_for_timeout(250)
+    fam = page.evaluate("getComputedStyle(document.querySelector('.inv')).fontFamily")
+    check("font family changes the bill", "Georgia" in fam, fam)
+
+    # change the size — everything must scale together, not just the base
+    before = page.evaluate("""() => ({
+        base:  parseFloat(getComputedStyle(document.querySelector('.inv')).fontSize),
+        title: parseFloat(getComputedStyle(document.querySelector('.hdr-title')).fontSize),
+    })""")
+    page.fill("#sSize", "13.5")
+    page.dispatch_event("#sSize", "input")
+    page.wait_for_timeout(300)
+    after = page.evaluate("""() => ({
+        base:  parseFloat(getComputedStyle(document.querySelector('.inv')).fontSize),
+        title: parseFloat(getComputedStyle(document.querySelector('.hdr-title')).fontSize),
+    })""")
+    eq("base size follows the slider", round(after["base"], 1), 13.5)
+    check("the heading scales with it, not just the body",
+          after["title"] > before["title"] + 1,
+          f"{before['title']:.1f}px -> {after['title']:.1f}px")
+
+    # The bill must still fit one A4 page at the largest size.
+    # Switch back to the Bill tab first: showTab() hides the preview pane on the
+    # Settings tab, and measuring a hidden element returns 0 and passes for free.
+    page.click('.tabbtn[data-tab="bill"]')
+    page.wait_for_timeout(200)
+    page.emulate_media(media="print")
+    page.wait_for_timeout(300)
+    h = page.evaluate("document.querySelector('.inv').getBoundingClientRect().height")
+    check("the bill is actually visible when measured", h > 500, f"{h:.0f}px — measured a hidden element")
+    check(f"still one A4 page at 13.5px ({h:.0f}px of {A4_PRINTABLE_PX:.0f})",
+          h <= A4_PRINTABLE_PX, f"{h:.0f}px")
+    page.emulate_media(media="screen")
+    page.click('.tabbtn[data-tab="set"]')
+    page.wait_for_timeout(150)
+
+    # classic mode brings the heavy bold back
+    page.select_option("#sBold", "classic")
+    page.wait_for_timeout(250)
+    cw = page.evaluate("""() => ({
+        shopAddr: getComputedStyle(document.querySelector('.seller-line')).fontWeight,
+        product:  getComputedStyle(document.querySelector('.itemsbody .prod')).fontWeight,
+    })""")
+    check("classic style makes the details bold again",
+          bold(cw["shopAddr"]) and bold(cw["product"]), str(cw))
+
+    # settings survive a reload
+    page.reload()
+    page.wait_for_timeout(400)
+    kept = page.evaluate("""() => ({
+        fam: getComputedStyle(document.querySelector('.inv')).fontFamily,
+        size: parseFloat(getComputedStyle(document.querySelector('.inv')).fontSize),
+        classic: document.querySelector('.inv').classList.contains('classic'),
+    })""")
+    check("font choice survives a reload", "Georgia" in kept["fam"], kept["fam"])
+    eq("text size survives a reload", round(kept["size"], 1), 13.5)
+    check("bold style survives a reload", kept["classic"])
+
+    # reset
+    page.click('.tabbtn[data-tab="set"]')
+    page.wait_for_timeout(150)
+    page.click("#btnResetStyle")
+    page.wait_for_timeout(300)
+    rst = page.evaluate("""() => ({
+        fam: getComputedStyle(document.querySelector('.inv')).fontFamily,
+        size: parseFloat(getComputedStyle(document.querySelector('.inv')).fontSize),
+        classic: document.querySelector('.inv').classList.contains('classic'),
+    })""")
+    check("reset restores Arial", "Arial" in rst["fam"], rst["fam"])
+    eq("reset restores 11.5px", round(rst["size"], 1), 11.5)
+    check("reset restores the professional bold style", not rst["classic"])
+
+
 def test_pwa(browser):
     """Served over http (as Netlify will): installable, and works offline."""
     print("\n[I] Installable app + offline (served over http)")
@@ -585,7 +693,8 @@ def main():
         page = b.new_page(viewport={"width": 1680, "height": 1200})
         for t in (test_numbers, test_rate_mode, test_overflow, test_validation,
                   test_numbering_and_history, test_settings_and_backup,
-                  test_print_layout, test_sample_data, test_multiline, test_pwa):
+                  test_print_layout, test_sample_data, test_multiline,
+                  test_typography, test_pwa):
             if t is test_pwa:
                 t(b)                                    # needs its own context
             elif t is test_settings_and_backup:

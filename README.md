@@ -157,6 +157,47 @@ Printed PDFs should still be saved in the usual folder as the permanent record.
 *Shop Settings* tab — name, address, mobile, GSTIN, signature line, invoice prefix,
 GST rate and home state code. Saved once, then printed on every bill.
 
+## Font and text
+
+*Shop Settings → Bill Font & Text*. Changes appear on the bill immediately and save
+themselves.
+
+| | |
+|---|---|
+| **Font** | Arial (as the old bill), Calibri, Segoe UI, Tahoma, Verdana, Times New Roman, Georgia, Cambria |
+| **Text size** | 9 – 14 px. Every size on the bill is in `em`, so one slider scales the whole document together. Smaller text leaves more room for long addresses. |
+| **Bold style** | *Headings bold, details normal* (default) or *Everything bold* to match the old Excel bill |
+
+**Reset to default** puts it back to Arial / 11.5px / headings-bold.
+
+### The bold hierarchy
+
+Headings and labels carry the weight; the data next to them is normal. That is what makes
+it read as a document rather than a wall of bold:
+
+| Bold | Normal |
+|---|---|
+| TAX INVOICE | shop address, mobile |
+| shop name | invoice number, date, place of supply |
+| `INVOICE NO :` `DATE :` `GSTIN:` `State Code :` labels | the values beside them |
+| Details of Receiver (Billed To) | buyer address |
+| buyer name | product name |
+| column headers, Total row, final amount | item figures |
+
+![typography](docs/typography.png)
+
+Money columns are right-aligned so the decimal points line up down the page.
+
+## Page size
+
+**A4 portrait**, 8 mm margins, enforced by `@page { size: A4 portrait; margin: 8mm }`.
+Measured from the generated PDF: `MediaBox 595.92 x 842.88 pt = 210.2 x 297.3 mm`, **1 page**
+(A4 is 210 x 297 mm; the 0.2 mm is Chromium's rounding).
+
+The bill always fills exactly one page: `fitToPage()` measures the content with the blank
+filler row collapsed and sizes that row to the space left over. Verified at 1 item, 8 items,
+with long wrapping text, with multi-line addresses, and at the largest font size.
+
 ---
 
 ## Publishing (Netlify, from the private repo)
@@ -191,7 +232,7 @@ pip install playwright && playwright install chromium
 python test_e2e.py
 ```
 
-**111/111 checks pass.** What they cover:
+**133/133 checks pass.** What they cover:
 
 | | |
 |---|---|
@@ -205,6 +246,7 @@ python test_e2e.py
 | H | sample data loads; amount-in-words at 2.5 lakh, 1 crore, 10 crore and 1000 crore |
 | I | served over http: manifest valid, icons reachable, service worker active, and the app still loads **and calculates** with the network switched off |
 | J | the Enter key starts a new line in the multi-line boxes and on the printed bill; Enter does nothing in single-line boxes; the bill still fits one page |
+| K | font and size changes apply and persist, every size scales together, the bold hierarchy is correct, classic mode restores the heavy bold, reset works, and the bill still fits one A4 page at the largest size |
 
 On a machine where the already-downloaded Chromium is a newer revision than the one the
 `playwright` package pins, point the tests at it instead of downloading another copy:
