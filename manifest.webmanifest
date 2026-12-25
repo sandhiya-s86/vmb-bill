@@ -1,0 +1,17 @@
+{
+  "name": "RTGS Tax Invoice — Velmurugan Bullions & Jewellery",
+  "short_name": "RTGS Bill",
+  "description": "Offline GST tax invoice generator. Fill the fields, print or download the bill.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#ffffff",
+  "theme_color": "#8a1538",
+  "lang": "en-IN",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

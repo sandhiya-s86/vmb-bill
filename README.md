@@ -1,0 +1,214 @@
+# RTGS Tax Invoice Generator — Velmurugan Bullions & Jewellery
+
+Replaces the hand-typed Excel bill. Fill the fields → the bill draws itself on the right →
+press **Print** or **Download PDF**.
+
+* Works **100% offline**. No internet, no login, no monthly fee, no installation.
+* One file (`index.html`). Double-click it and it opens in Chrome / Edge.
+* Prints on A4 and looks the same as the old bill.
+* Everything is saved **on the laptop itself**, so it is always there.
+
+![screenshot](docs/screenshot.png)
+
+A real printed output is in [`docs/sample-printed-bill.pdf`](docs/sample-printed-bill.pdf).
+
+---
+
+## How to use it (for the shop)
+
+1. Double-click **`Open Bill App.bat`** (or `index.html`).
+2. The **Invoice No** and **Date** are already filled in. The number continues from the last
+   bill you saved — `VMB/25-26/025` → `VMB/25-26/026` → …
+3. Type the **buyer** details. The Name, Address, Place of Supply and Product Name boxes are
+   multi-line — press **Enter** to start a new line and the box grows as you type, so an
+   address can be 2, 3 or 5 lines. If it is a buyer you billed before, just pick the name
+   from the *Pick a saved buyer* dropdown and everything fills itself.
+
+   ![multi-line entry](docs/demo-multiline.png)
+4. Type the **weight** and the **final amount**. The rate, taxable value, CGST and SGST are
+   worked out for you.
+5. Press **Print** (or **Download PDF** → choose *Save as PDF* in the print window).
+
+Press **Save** to keep the bill. Saved bills can be re-opened, re-printed, or duplicated
+from the **Saved Bills** tab.
+
+### To keep it permanently on the laptop
+
+**Option 1 — install it as an app (recommended).** Open the Netlify URL in Edge or Chrome,
+then **⋮ → Apps → Install this site as an app**. It gets a desktop icon and opens in its own
+window with no address bar, exactly like an installed program. After the first visit it
+**works with no internet** — the service worker keeps a copy on the laptop.
+
+**Option 2 — from the file.** Right-click `Open Bill App.bat` → *Send to → Desktop (create
+shortcut)*. This always works, but it opens as a browser tab: the "Install as an app" option
+is not offered for `file://` paths, only over `https://`.
+
+### Why not a .exe
+
+An `.exe` would wrap a whole browser around the same HTML for no new function, and an
+unsigned one triggers *"Windows protected your PC"* on first run plus occasional antivirus
+false positives. A code-signing certificate to remove that costs roughly ₹15,000–30,000 a
+year. Installing it as an app gives the same desktop icon and window with none of that.
+
+---
+
+## What it calculates, and why
+
+This matches exactly what was being done by hand in the Excel sheets.
+
+### Mode 1 — "I know the FINAL amount" (this is how bills 25 and 26 were made)
+
+The shop decides a round figure like ₹1,40,000 and works backwards:
+
+```
+taxable = round( final amount ÷ 1.03 )     ← nearest rupee
+CGST = SGST = (final amount − taxable) ÷ 2
+rate per gram = taxable ÷ weight
+```
+
+Checked against the two real bills:
+
+| | Bill 25 | Bill 26 |
+|---|---|---|
+| Weight | 15.280 g | 10.840 g |
+| Final amount | 1,40,000.00 | 1,00,000.00 |
+| Taxable value | 1,35,922.00 | 97,087.00 |
+| CGST / SGST | 2,039.00 | 1,456.50 |
+| Rate per gram | 8,895.42 | 8,956.37 |
+
+### Mode 2 — "I know the RATE per gram"
+
+```
+taxable = weight × rate
+CGST = SGST = taxable × 1.5%
+amount  = taxable + CGST + SGST
+```
+Any paise difference goes into the **ROUNDING OFF** row automatically.
+
+### CGST/SGST vs IGST
+
+Decided automatically from the **first two digits of the buyer's GSTIN**:
+
+* starts with `33` (Tamil Nadu) → CGST 1.5% + SGST 1.5%
+* any other state → IGST 3%, and the CGST/SGST columns are left blank
+
+The state name is filled in from the code, so `33` shows `(33) Tamil Nadu`.
+
+---
+
+## Mandatory fields
+
+**Print** and **Save** are blocked until all of these are filled. Anything missing is
+listed in a red box at the top and the field itself turns red.
+
+Invoice No · Date · Buyer Name · Address · Buyer GSTIN ·
+Product Name · HSN/SAC Code · Weight (> 0) · Final Amount **or** Rate (> 0)
+
+The GSTIN is also checked for the correct 15-character format and a real state code.
+
+---
+
+## Things the Excel sheet could not do
+
+| | Excel (before) | This app |
+|---|---|---|
+| GST maths | typed by hand, no formulas at all | calculated |
+| Amount in words | typed by hand | automatic ("One Lakh Forty Thousand Only") |
+| Invoice number | typed, easy to repeat or skip | continues automatically, per financial year |
+| Repeat buyer | retype the address every time | pick from a list |
+| Finding an old bill | hunt through folders | **Saved Bills** tab |
+| IGST for outside-TN buyers | manual | automatic from the GSTIN |
+| Blank mandatory field | prints blank | blocked with a clear message |
+| Long buyer name | breaks the layout | wraps to the next line, still one page |
+
+Spelling on the printed bill was corrected: `ORGINAL FOR RECIPENT` → **ORIGINAL FOR RECIPIENT**.
+
+**There is no character limit on any field.** A long buyer name, address, place of supply
+or product name simply wraps onto the next line when it reaches the margin, and the blank
+area under the items shrinks by exactly as much, so the bill still ends at the bottom of
+one A4 page:
+
+![long text wraps](docs/demo-long-text.png)
+
+### Try it with sample data
+
+*Saved Bills* → **Load sample data to try it out** puts 4 example bills and 3 buyers in,
+including a deliberately long company name, so the whole thing can be clicked through
+before any real bill is made.
+
+![sample data](docs/demo-saved-bills.png)
+
+---
+
+## Backup — please read
+
+Bills are stored in the browser's own storage on **that one laptop and that one browser**.
+Clearing "browsing data" or using a different browser means the bills are not visible.
+
+So, **once a month**: *Shop Settings* → **Backup everything to a file** → keep the downloaded
+`.json` in OneDrive. To bring it back on any laptop: *Shop Settings* → **Restore from backup**.
+
+Printed PDFs should still be saved in the usual folder as the permanent record.
+
+---
+
+## Changing the shop details
+
+*Shop Settings* tab — name, address, mobile, GSTIN, signature line, invoice prefix,
+GST rate and home state code. Saved once, then printed on every bill.
+
+---
+
+## Publishing (Netlify, from the private repo)
+
+The repo stays **private**; Netlify's free tier deploys from private GitHub repos and
+redeploys automatically on every push.
+
+1. netlify.com → **Add new site → Import an existing project → GitHub**
+2. Pick `sandhiya-s86/rtgs-bill-generator`
+3. Leave build command empty, publish directory `.` — `netlify.toml` already sets this
+4. **Site configuration → Change site name** → something like `vmb-bill`
+   → `https://vmb-bill.netlify.app`
+
+Anyone with the URL can open the app and will see the shop's pre-filled GSTIN, address and
+mobile. That is the same information printed on every invoice the shop issues, but it is a
+public URL — if that is not wanted, use Netlify's password protection or keep to the local
+file.
+
+`netlify.toml` sends `Cache-Control: no-cache` for `sw.js` and `index.html`, so a pushed fix
+reaches the shop on the next load rather than waiting for a browser cache to expire.
+
+---
+
+## For developers
+
+* `index.html` — the whole application. Plain HTML, CSS and JavaScript. No build step,
+  no dependencies, no server.
+* `test_e2e.py` — end-to-end tests driven through a real browser with Playwright.
+
+```bash
+pip install playwright && playwright install chromium
+python test_e2e.py
+```
+
+**111/111 checks pass.** What they cover:
+
+| | |
+|---|---|
+| A | every printed figure of the real bills 25 and 26 |
+| B | inter-state IGST, and forward rate-mode with a rounding-off difference |
+| C | long unbroken text wraps inside its cell, with no length cap, and the receiver block stays inside the shop-address column |
+| D | all mandatory fields, malformed GSTIN and unknown state codes block Print |
+| E | invoice numbering, save / reopen / duplicate, saved buyers, survives reload |
+| F | shop settings persist; backup export and restore round-trip |
+| G | the toolbar and form are hidden on paper, and the bill fits on **one** A4 page — checked at 1 item, at 8 items, and with long wrapping text |
+| H | sample data loads; amount-in-words at 2.5 lakh, 1 crore, 10 crore and 1000 crore |
+| I | served over http: manifest valid, icons reachable, service worker active, and the app still loads **and calculates** with the network switched off |
+| J | the Enter key starts a new line in the multi-line boxes and on the printed bill; Enter does nothing in single-line boxes; the bill still fits one page |
+
+On a machine where the already-downloaded Chromium is a newer revision than the one the
+`playwright` package pins, point the tests at it instead of downloading another copy:
+
+```bash
+PLAYWRIGHT_BROWSERS_PATH='E:\playwright-browsers' python test_e2e.py
+```

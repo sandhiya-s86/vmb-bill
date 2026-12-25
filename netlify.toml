@@ -1,0 +1,32 @@
+# Static site: no build step, the repo root is the site.
+[build]
+  publish = "."
+  command = ""
+
+# The service worker must never be cached, or a pushed fix would not reach
+# the shop until the browser happened to expire it.
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache, no-store, must-revalidate"
+
+[[headers]]
+  for = "/index.html"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/*.png"
+  [headers.values]
+    Cache-Control = "public, max-age=604800"
+
+# Not part of the app; no reason to serve them.
+[[redirects]]
+  from = "/test_e2e.py"
+  to = "/index.html"
+  status = 404
+
+[[redirects]]
+  from = "/docs/*"
+  to = "/index.html"
+  status = 404
