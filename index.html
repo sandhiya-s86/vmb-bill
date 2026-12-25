@@ -43,8 +43,11 @@ body{font-family:"Segoe UI",Arial,sans-serif;background:var(--bg);color:var(--in
 /* ---------- layout ---------- */
 #wrap{display:flex;gap:14px;padding:14px;align-items:flex-start}
 #form{width:100%;min-width:0}
-#form.narrow{width:430px;min-width:430px}
-#previewPane{flex:1;display:flex;justify-content:center}
+#form.narrow{width:400px;min-width:400px}
+/* min-width:0 is required: a flex item defaults to min-width:auto and would
+   refuse to shrink below the 794px sheet, so clientWidth would never report
+   the real space available and the scaling below would never trigger. */
+#previewPane{flex:1;min-width:0;display:flex;justify-content:center}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;
   padding:14px;margin-bottom:12px}
 .card h2{font-size:12px;text-transform:uppercase;letter-spacing:1px;color:var(--brand);
@@ -117,13 +120,8 @@ input.bad,textarea.bad,select.bad{border-color:var(--bad);background:#fff3f2}
 .num{font-variant-numeric:tabular-nums}
 
 /* All sizes are em, so one base size in Settings scales the whole bill. */
-/* The copies block is taken out of flow so TAX INVOICE centres on the full
-   width of the bill rather than on the space left beside it. */
-.hdr-wrap{position:relative;min-height:46px;padding:3px 5px 5px}
-.hdr-copies{position:absolute;top:3px;right:5px;font-size:.78em;
-  text-align:right;line-height:1.35}
-.hdr-title{font-size:1.52em;font-weight:bold;text-align:center;letter-spacing:1.2px;
-  padding-top:16px}
+.hdr-wrap{padding:5px 5px 6px}
+.hdr-title{font-size:1.52em;font-weight:bold;text-align:center;letter-spacing:1.2px}
 .seller-name{font-size:1.18em;font-weight:bold;letter-spacing:-.1px}
 .seller-line{font-size:1em;font-weight:normal;line-height:1.4}
 .billed-lbl{font-size:.82em;font-weight:bold;background:#fff;letter-spacing:.3px}
@@ -149,14 +147,17 @@ input.bad,textarea.bad,select.bad{border-color:var(--bad);background:#fff3f2}
 /* pre-line keeps the Enter key's line breaks while still wrapping long lines */
 .pre{white-space:pre-line}
 
-/* Narrow windows: stack the bill under the form instead of clipping it.
-   Side by side needs 28 (padding) + 430 (form) + 14 (gap) + 794 (A4 sheet)
-   = 1266px, and a vertical scrollbar eats ~15 more. 1340 leaves real headroom
-   rather than sitting on the boundary, where the sheet loses a few pixels. */
-@media screen and (max-width:1340px){
+/* The bill stays on the RIGHT and the form on the LEFT at every window size.
+   An A4 sheet is 794px wide and will not fit beside the form on a 1280px
+   screen, so fitPreviewWidth() shrinks the preview to the space available
+   instead of letting it run off the edge. Printing is unaffected - the print
+   rules below reset the scale. */
+#sheet{transform-origin:top left}
+/* Only a genuinely tiny window stacks, where even the form has no room. */
+@media screen and (max-width:860px){
   #wrap{flex-direction:column;align-items:center}
   #form,#form.narrow{width:100%;min-width:0;max-width:860px}
-  #previewPane{width:100%;overflow-x:auto}
+  #previewPane{width:100%}
 }
 
 /* ============================================================
@@ -168,7 +169,8 @@ input.bad,textarea.bad,select.bad{border-color:var(--bad);background:#fff3f2}
   #topbar,#form,#toast,.noprint{display:none !important}
   #wrap{padding:0;display:block}
   #previewPane{display:block}
-  #sheet{width:auto;min-height:0;padding:0;box-shadow:none;margin:0}
+  #sheet{width:auto;min-height:0;padding:0;box-shadow:none;margin:0;
+    transform:none !important}
   .inv{font-size:11.5px}
 }
 </style>
@@ -330,11 +332,6 @@ input.bad,textarea.bad,select.bad{border-color:var(--bad);background:#fff3f2}
         <!-- header -->
         <tr>
           <td colspan="9" class="nb hdr-wrap">
-            <div class="hdr-copies">
-              <div>ORIGINAL FOR RECIPIENT</div>
-              <div>DUPLICATE FOR TRANSPORTER</div>
-              <div>TRIPLICATE FOR SUPPLIER</div>
-            </div>
             <div class="hdr-title">TAX INVOICE</div>
           </td>
         </tr>
@@ -627,11 +624,36 @@ function calcItem(it,igst){
 const A4_CONTENT_PX = (297 - 16) * 96 / 25.4;   /* A4 minus 8mm top+bottom = 1062px */
 const MIN_FILL = 24;
 
+/* Shrink the on-screen preview so the A4 sheet always fits to the right of
+   the form, whatever the window width. Screen only - print resets it. */
+const SHEET_W = 794;                     /* 210mm at 96dpi */
+function fitPreviewWidth(){
+  const pane=$('previewPane'), sh=$('sheet');
+  if(!pane || !sh || pane.style.display==='none') return;
+  const avail=pane.clientWidth;
+  if(avail<=0) return;
+  const scale=Math.min(1, avail/SHEET_W);
+  if(scale>=1){
+    sh.style.transform='';
+    sh.style.marginBottom='';
+    sh.style.marginRight='';
+  }else{
+    sh.style.transform='scale('+scale+')';
+    /* scale() does not change layout size, so claw back the empty space it
+       would otherwise leave to the right and below */
+    sh.style.marginRight=(-SHEET_W*(1-scale))+'px';
+    sh.style.marginBottom=(-sh.offsetHeight*(1-scale))+'px';
+  }
+}
+
 function fitToPage(){
   const fill=$('pFill'), tds=fill.querySelectorAll('td'), inv=document.querySelector('.inv');
   fill.style.display='';
   tds.forEach(td=>td.style.height='0px');          // measure with no filler at all
-  const bare=inv.getBoundingClientRect().height;
+  /* offsetHeight, NOT getBoundingClientRect(): the preview may be scaled down
+     to fit beside the form, and a rect would report the shrunken height. The
+     page fit has to be computed at true size or the print spills to page 2. */
+  const bare=inv.offsetHeight;
   /* The preview is hidden on the other tabs, where every measurement is 0.
      Fitting against 0 would hand the filler the whole page and push the bill
      onto a second sheet, so defer; showTab('bill') re-fits when it reappears. */
@@ -642,6 +664,7 @@ function fitToPage(){
   }else{
     tds.forEach(td=>td.style.height=extra+'px');
   }
+  fitPreviewWidth();
 }
 function isIgst(){
   const g=($('bGstin').value||'').toUpperCase().trim();
@@ -1016,8 +1039,9 @@ function showTab(t){
   $('previewPane').style.display=(t==='bill')?'flex':'none';
   $('form').classList.toggle('narrow', t==='bill');
   /* the preview is measurable again — redo the page fit it had to skip */
-  if(t==='bill') fitToPage();
+  if(t==='bill'){ fitToPage(); fitPreviewWidth(); }
 }
+window.addEventListener('resize',fitPreviewWidth);
 document.querySelectorAll('.tabbtn').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
 
 /* ---- live preview on every keystroke ---- */
@@ -1044,7 +1068,7 @@ if('serviceWorker' in navigator && location.protocol.startsWith('http')){
 
 /* ---- boot ---- */
 fillSettings(); renderBuyers(); renderHistory();
-newBill(); growAll(); applyStyle();
+newBill(); growAll(); applyStyle(); fitPreviewWidth();
 </script>
 </body>
 </html>

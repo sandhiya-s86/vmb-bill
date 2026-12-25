@@ -529,16 +529,11 @@ def test_typography(page):
         return {
             titleMid: t.left + t.width / 2,
             billMid:  bill.left + bill.width / 2,
-            copiesOverlap: (() => {
-                const c = document.querySelector('.hdr-copies').getBoundingClientRect();
-                return t.right > c.left && t.top < c.bottom && t.bottom > c.top;
-            })(),
         };
     }""")
     off = abs(centre["titleMid"] - centre["billMid"])
     check(f"TAX INVOICE is centred on the bill (off by {off:.1f}px)", off <= 2,
           f"title centre {centre['titleMid']:.1f} vs bill centre {centre['billMid']:.1f}")
-    check("title does not collide with the copies block", not centre["copiesOverlap"])
 
     # the copy-type selector is gone
     check("'Which copy to print' control removed",
@@ -622,65 +617,83 @@ def test_typography(page):
 
 
 def test_narrow_window(browser):
-    """A small window (1366x768 laptop, or the .exe app window) must not clip the bill."""
-    print("\n[L] Narrow window stacks instead of clipping")
-    ctx = browser.new_context(viewport={"width": 1050, "height": 740})
-    page = ctx.new_page()
-    try:
-        fresh(page)
-        fill_buyer(page)
-        fill_item(page, weight="15.280", amount="140000")
-        page.wait_for_timeout(300)
-
-        m = page.evaluate("""() => {
-            const sh = document.getElementById('sheet').getBoundingClientRect();
-            const fm = document.getElementById('form').getBoundingClientRect();
-            return {
-                stacked: sh.top >= fm.top + fm.height - 2,
-                sheetLeft: Math.round(sh.left),
-                sheetRight: Math.round(sh.right),
-                vw: window.innerWidth,
-                bodyOverflow: document.documentElement.scrollWidth - window.innerWidth,
-            };
-        }""")
-        check("preview moves below the form", m["stacked"],
-              f"sheet.top vs form bottom — sheetLeft={m['sheetLeft']}")
-        check("no horizontal page scroll", m["bodyOverflow"] <= 0,
-              f"{m['bodyOverflow']}px wider than the window")
-        check("the bill is not cut off at the left edge", m["sheetLeft"] >= -1,
-              f"sheetLeft={m['sheetLeft']}")
-        eq("totals still correct in a narrow window", sheet(page, "tFigure"), "140000.00")
-
-        # and printing from a narrow window is still one A4 page
-        page.emulate_media(media="print")
-        page.wait_for_timeout(300)
-        h = page.evaluate("document.querySelector('.inv').getBoundingClientRect().height")
-        check(f"narrow window still prints one A4 page ({h:.0f}px)",
-              500 < h <= A4_PRINTABLE_PX, f"{h:.0f}px")
-        page.emulate_media(media="screen")
-    finally:
-        ctx.close()
-
-    # Borderline widths are where this actually broke: side-by-side needs
-    # ~1266px plus a scrollbar, so just over 1280 used to clip the sheet.
-    for w in (1300, 1366, 1280):
-        c2 = browser.new_context(viewport={"width": w, "height": 820})
-        pg = c2.new_page()
+    """Form on the LEFT, bill on the RIGHT at every width — scaled, never clipped."""
+    print("\n[L] Form left / bill right at every window size")
+    for w in (1920, 1366, 1280, 1200, 1024, 960):
+        ctx = browser.new_context(viewport={"width": w, "height": 800})
+        page = ctx.new_page()
         try:
-            fresh(pg)
-            fill_buyer(pg)
-            fill_item(pg, weight="15.280", amount="140000")
-            pg.wait_for_timeout(250)
-            g = pg.evaluate("""() => {
-                const sh = document.getElementById('sheet').getBoundingClientRect();
-                return {left: Math.round(sh.left), right: Math.round(sh.right),
-                        vw: document.documentElement.clientWidth};
+            fresh(page)
+            fill_buyer(page)
+            fill_item(page, weight="15.280", amount="140000")
+            page.wait_for_timeout(300)
+            g = page.evaluate("""() => {
+                const f = document.getElementById('form').getBoundingClientRect();
+                const s = document.getElementById('sheet').getBoundingClientRect();
+                const tr = getComputedStyle(document.getElementById('sheet')).transform;
+                return {
+                    formLeft: Math.round(f.left),
+                    sheetLeft: Math.round(s.left),
+                    sheetRight: Math.round(s.right),
+                    formRight: Math.round(f.right),
+                    vw: document.documentElement.clientWidth,
+                    overflow: document.documentElement.scrollWidth - window.innerWidth,
+                    scale: tr === 'none' ? 1 : round2(parseFloat(tr.split('(')[1])),
+                };
+                function round2(x){ return Math.round(x * 100) / 100 }
             }""")
-            check(f"bill not clipped at {w}px wide",
-                  g["left"] >= -1 and g["right"] <= g["vw"] + 1,
-                  f"sheet spans {g['left']}..{g['right']} in {g['vw']}px")
+            check(f"{w}px: bill is to the RIGHT of the form",
+                  g["sheetLeft"] >= g["formRight"] - 2,
+                  f"sheet starts {g['sheetLeft']}, form ends {g['formRight']}")
+            check(f"{w}px: form is on the left edge", g["formLeft"] < g["sheetLeft"],
+                  f"form {g['formLeft']} vs sheet {g['sheetLeft']}")
+            check(f"{w}px: bill not clipped (scale {g['scale']})",
+                  g["sheetLeft"] >= -1 and g["sheetRight"] <= g["vw"] + 1,
+                  f"sheet {g['sheetLeft']}..{g['sheetRight']} in {g['vw']}px")
+            check(f"{w}px: no horizontal scrollbar", g["overflow"] <= 0,
+                  f"{g['overflow']}px")
+            eq(f"{w}px: totals still correct", sheet(page, "tFigure"), "140000.00")
+
+            # the on-screen shrink must not follow the bill onto paper
+            page.emulate_media(media="print")
+            page.wait_for_timeout(250)
+            pr = page.evaluate("""() => ({
+                transform: getComputedStyle(document.getElementById('sheet')).transform,
+                h: document.querySelector('.inv').getBoundingClientRect().height,
+            })""")
+            check(f"{w}px: printing is not scaled down", pr["transform"] == "none",
+                  pr["transform"])
+            check(f"{w}px: still one A4 page ({pr['h']:.0f}px)",
+                  500 < pr["h"] <= A4_PRINTABLE_PX, f"{pr['h']:.0f}px")
+            page.emulate_media(media="screen")
         finally:
-            c2.close()
+            ctx.close()
+
+
+def test_no_copy_lines(page):
+    """The ORIGINAL/DUPLICATE/TRIPLICATE block is gone from the bill."""
+    print("\n[N] Copy lines removed")
+    fresh(page)
+    fill_buyer(page)
+    fill_item(page, weight="15.280", amount="140000")
+    page.wait_for_timeout(250)
+    text = page.inner_text(".inv")
+    for phrase in ("ORIGINAL FOR RECIPIENT", "DUPLICATE FOR TRANSPORTER",
+                   "TRIPLICATE FOR SUPPLIER", "ORGINAL", "RECIPENT"):
+        check(f"'{phrase}' is not on the bill", phrase not in text.upper())
+    check("the copies element is gone from the DOM",
+          page.evaluate("!document.querySelector('.hdr-copies')"))
+    check("TAX INVOICE is still there", "TAX INVOICE" in text.upper())
+
+    # and it is still centred now that nothing sits beside it
+    centre = page.evaluate("""() => {
+        const r = document.createRange();
+        r.selectNodeContents(document.querySelector('.hdr-title'));
+        const t = r.getBoundingClientRect();
+        const b = document.querySelector('.inv').getBoundingClientRect();
+        return Math.abs((t.left + t.width / 2) - (b.left + b.width / 2));
+    }""")
+    check(f"TAX INVOICE still centred (off by {centre:.1f}px)", centre <= 2, f"{centre:.1f}px")
 
 
 def test_launcher():
@@ -813,7 +826,8 @@ def main():
         for t in (test_numbers, test_rate_mode, test_overflow, test_validation,
                   test_numbering_and_history, test_settings_and_backup,
                   test_print_layout, test_sample_data, test_multiline,
-                  test_typography, test_narrow_window, test_launcher, test_pwa):
+                  test_typography, test_narrow_window, test_no_copy_lines,
+                  test_launcher, test_pwa):
             if t in (test_pwa, test_narrow_window):
                 t(b)                                    # needs its own context
             elif t is test_launcher:

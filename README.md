@@ -10,6 +10,12 @@ press **Print** or **Download PDF**.
 
 ![screenshot](docs/screenshot.png)
 
+The editing form is always on the **left** and the bill on the **right**, at every window
+size. On a smaller screen the preview shrinks to fit rather than being cut off — the
+printed output is never scaled:
+
+![form left, bill right](docs/exe-layout.png)
+
 A real printed output is in [`docs/sample-printed-bill.pdf`](docs/sample-printed-bill.pdf).
 
 ---
@@ -149,7 +155,9 @@ The GSTIN is also checked for the correct 15-character format and a real state c
 | Blank mandatory field | prints blank | blocked with a clear message |
 | Long buyer name | breaks the layout | wraps to the next line, still one page |
 
-Spelling on the printed bill was corrected: `ORGINAL FOR RECIPENT` → **ORIGINAL FOR RECIPIENT**.
+The three copy lines (ORIGINAL FOR RECIPIENT / DUPLICATE FOR TRANSPORTER / TRIPLICATE FOR
+SUPPLIER) have been removed from the bill. **TAX INVOICE** now sits alone and centred at the
+top.
 
 **There is no character limit on any field.** A long buyer name, address, place of supply
 or product name simply wraps onto the next line when it reaches the margin, and the blank
@@ -268,7 +276,7 @@ pip install playwright && playwright install chromium
 python test_e2e.py
 ```
 
-**155/155 checks pass.** What they cover:
+**196/196 checks pass.** What they cover:
 
 | | |
 |---|---|
@@ -282,7 +290,8 @@ python test_e2e.py
 | H | sample data loads; amount-in-words at 2.5 lakh, 1 crore, 10 crore and 1000 crore |
 | I | served over http: manifest valid, icons reachable, service worker active, and the app still loads **and calculates** with the network switched off |
 | J | the Enter key starts a new line in the multi-line boxes and on the printed bill; Enter does nothing in single-line boxes; the bill still fits one page |
-| L | a 1050px window stacks the bill under the form instead of clipping it, and 1280 / 1300 / 1366px windows do not clip either |
+| L | form on the left and bill on the right at 1920 / 1366 / 1280 / 1200 / 1024 / 960px, never clipped, no horizontal scrollbar, printing unscaled and still one A4 page at every width |
+| N | the ORIGINAL / DUPLICATE / TRIPLICATE copy lines are gone and TAX INVOICE is still centred |
 | M | the .exe launcher installs to `%LOCALAPPDATA%`, is re-runnable, finds Edge/Chrome, and the built exe is a sane size |
 | K | font and size changes apply and persist, every size scales together, the bold hierarchy is correct, classic mode restores the heavy bold, reset works, TAX INVOICE is centred on the bill to within 2px, and the bill still fits one A4 page at the largest size |
 

@@ -58,8 +58,22 @@ def main():
         item(pg)
         pg.wait_for_timeout(400)
         pg.screenshot(path=str(DOCS / "screenshot.png"))
+        # the sticky toolbar overlaps an element-only capture, so hide it first
+        pg.evaluate("document.getElementById('topbar').style.display='none'")
+        pg.wait_for_timeout(200)
+        pg.locator(".inv").screenshot(path=str(DOCS / "typography.png"))
+        pg.evaluate("document.getElementById('topbar').style.display=''")
         pg.emulate_media(media="print")
         pg.pdf(path=str(DOCS / "sample-printed-bill.pdf"), **PDF)
+        pg.close()
+
+        # the .exe runs on a 1280x800 shop laptop: form left, bill right
+        pg = b.new_page(viewport={"width": 1280, "height": 800})
+        pg.goto(URL); pg.evaluate("localStorage.clear()"); pg.reload()
+        pg.fill("#invNo", "VMB/26-27/001"); pg.fill("#invDate", "2026-04-02")
+        buyer(pg); item(pg)
+        pg.wait_for_timeout(400)
+        pg.screenshot(path=str(DOCS / "exe-layout.png"))
         pg.close()
 
         # 2. long wrapping text
