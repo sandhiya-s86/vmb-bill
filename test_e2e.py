@@ -519,6 +519,31 @@ def test_typography(page):
     eq("invoice number value carries no label text", sheet(page, "pInvNo"),
        page.input_value("#invNo"))
 
+    # TAX INVOICE must sit on the centre line of the whole bill, not centred in
+    # whatever space is left beside the copies block.
+    centre = page.evaluate("""() => {
+        const range = document.createRange();
+        range.selectNodeContents(document.querySelector('.hdr-title'));
+        const t = range.getBoundingClientRect();           // the glyphs, not the box
+        const bill = document.querySelector('.inv').getBoundingClientRect();
+        return {
+            titleMid: t.left + t.width / 2,
+            billMid:  bill.left + bill.width / 2,
+            copiesOverlap: (() => {
+                const c = document.querySelector('.hdr-copies').getBoundingClientRect();
+                return t.right > c.left && t.top < c.bottom && t.bottom > c.top;
+            })(),
+        };
+    }""")
+    off = abs(centre["titleMid"] - centre["billMid"])
+    check(f"TAX INVOICE is centred on the bill (off by {off:.1f}px)", off <= 2,
+          f"title centre {centre['titleMid']:.1f} vs bill centre {centre['billMid']:.1f}")
+    check("title does not collide with the copies block", not centre["copiesOverlap"])
+
+    # the copy-type selector is gone
+    check("'Which copy to print' control removed",
+          page.evaluate("!document.getElementById('copyType')"))
+
     # change the font
     page.click('.tabbtn[data-tab="set"]')
     page.wait_for_timeout(150)

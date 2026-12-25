@@ -116,8 +116,13 @@ input.bad,textarea.bad,select.bad{border-color:var(--bad);background:#fff3f2}
 .num{font-variant-numeric:tabular-nums}
 
 /* All sizes are em, so one base size in Settings scales the whole bill. */
-.hdr-copies{font-size:.78em;text-align:right;line-height:1.35}
-.hdr-title{font-size:1.52em;font-weight:bold;text-align:center;letter-spacing:1.2px}
+/* The copies block is taken out of flow so TAX INVOICE centres on the full
+   width of the bill rather than on the space left beside it. */
+.hdr-wrap{position:relative;min-height:46px;padding:3px 5px 5px}
+.hdr-copies{position:absolute;top:3px;right:5px;font-size:.78em;
+  text-align:right;line-height:1.35}
+.hdr-title{font-size:1.52em;font-weight:bold;text-align:center;letter-spacing:1.2px;
+  padding-top:16px}
 .seller-name{font-size:1.18em;font-weight:bold;letter-spacing:-.1px}
 .seller-line{font-size:1em;font-weight:normal;line-height:1.4}
 .billed-lbl{font-size:.82em;font-weight:bold;background:#fff;letter-spacing:.3px}
@@ -140,7 +145,6 @@ input.bad,textarea.bad,select.bad{border-color:var(--bad);background:#fff3f2}
 .itemsbody td{height:17px}
 .fillrow td{height:430px}
 .sign{height:95px}
-.copy-active{font-weight:bold;text-decoration:underline}
 /* pre-line keeps the Enter key's line breaks while still wrapping long lines */
 .pre{white-space:pre-line}
 
@@ -202,13 +206,6 @@ input.bad,textarea.bad,select.bad{border-color:var(--bad);background:#fff3f2}
         <select id="revCharge"><option>No</option><option>Yes</option></select>
       </div>
     </div>
-    <label>Which copy to print</label>
-    <select id="copyType">
-      <option value="">All three lines (same as the old bill)</option>
-      <option value="0">Highlight — Original for Recipient</option>
-      <option value="1">Highlight — Duplicate for Transporter</option>
-      <option value="2">Highlight — Triplicate for Supplier</option>
-    </select>
   </div>
 
   <div class="card tabpane" data-pane="bill">
@@ -321,14 +318,15 @@ input.bad,textarea.bad,select.bad{border-color:var(--bad);background:#fff3f2}
         </colgroup>
         <!-- header -->
         <tr>
-          <td colspan="5" class="nb" style="border-right:0"></td>
-          <td colspan="4" class="nb hdr-copies" style="border-left:0">
-            <div id="cp0">ORIGINAL FOR RECIPIENT</div>
-            <div id="cp1">DUPLICATE FOR TRANSPORTER</div>
-            <div id="cp2">TRIPLICATE FOR SUPPLIER</div>
+          <td colspan="9" class="nb hdr-wrap">
+            <div class="hdr-copies">
+              <div>ORIGINAL FOR RECIPIENT</div>
+              <div>DUPLICATE FOR TRANSPORTER</div>
+              <div>TRIPLICATE FOR SUPPLIER</div>
+            </div>
+            <div class="hdr-title">TAX INVOICE</div>
           </td>
         </tr>
-        <tr><td colspan="9" class="nb hdr-title" style="border-top:0;padding-bottom:4px">TAX INVOICE</td></tr>
 
         <!-- seller / invoice meta -->
         <tr>
@@ -656,10 +654,6 @@ function render(){
   $('pPlace').textContent  = $('placeSupply').value||'';
   $('pRev').textContent    = $('revCharge').value==='Yes'?'Yes':'';
 
-  /* copy highlight */
-  const ct=$('copyType').value;
-  [0,1,2].forEach(i=>$('cp'+i).className = (ct!==''&&+ct===i)?'copy-active':'');
-
   /* ---- buyer ---- */
   const gst=($('bGstin').value||'').toUpperCase().trim();
   $('bGstin').value=gst;
@@ -797,7 +791,7 @@ function collect(){
     id: currentBillId || ('b'+Date.now()),
     invNo:$('invNo').value.trim(), date:$('invDate').value,
     placeSupply:$('placeSupply').value, revCharge:$('revCharge').value,
-    copyType:$('copyType').value, mode:MODE,
+    mode:MODE,
     buyer:{name:$('bName').value,addr:$('bAddr').value,gstin:$('bGstin').value},
     items:JSON.parse(JSON.stringify(ITEMS)),
     total:$('tFigure').textContent
@@ -819,7 +813,7 @@ function newBill(){
   $('invDate').value=new Date().toISOString().slice(0,10);
   $('invNo').value=nextInvNo($('invDate').value);
   ['bName','bAddr','bGstin','placeSupply'].forEach(id=>$(id).value='');
-  $('revCharge').value='No'; $('copyType').value=''; $('buyerPick').value='';
+  $('revCharge').value='No'; $('buyerPick').value='';
   ITEMS=[blankItem()];
   $('errbox').style.display='none';
   renderItems(); render(); growAll(); showTab('bill');
@@ -829,7 +823,6 @@ function openBill(id){
   currentBillId=b.id;
   $('invNo').value=b.invNo; $('invDate').value=b.date;
   $('placeSupply').value=b.placeSupply||''; $('revCharge').value=b.revCharge||'No';
-  $('copyType').value=b.copyType||'';
   $('bName').value=b.buyer.name; $('bAddr').value=buyerAddr(b.buyer);
   $('bGstin').value=b.buyer.gstin;
   ITEMS=JSON.parse(JSON.stringify(b.items));
@@ -869,7 +862,7 @@ function loadSample(){
   BUYERS=SAMPLE_BUYERS.slice();
   BILLS=SAMPLE_BILLS.map(s=>({
     id:'sample-'+s.n, invNo:S.prefix+'/'+fyLabel(yr+'-04-10')+'/'+s.n,
-    date:yr+s.d, placeSupply:'', revCharge:'No', copyType:'', mode:'amount',
+    date:yr+s.d, placeSupply:'', revCharge:'No', mode:'amount',
     buyer:SAMPLE_BUYERS[s.b],
     items:[{product:s.p,hsn:'71081200',weight:s.w,rate:'',amount:s.a}],
     total:(+s.a).toFixed(2)
@@ -1018,7 +1011,7 @@ function showTab(t){
 document.querySelectorAll('.tabbtn').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
 
 /* ---- live preview on every keystroke ---- */
-['invNo','invDate','placeSupply','revCharge','copyType',
+['invNo','invDate','placeSupply','revCharge',
  'bName','bAddr','bGstin'].forEach(id=>{
   $(id).addEventListener('input',e=>{autoGrow(e.target);render()});
   $(id).addEventListener('change',render);

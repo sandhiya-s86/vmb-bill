@@ -188,6 +188,11 @@ it read as a document rather than a wall of bold:
 
 Money columns are right-aligned so the decimal points line up down the page.
 
+**TAX INVOICE** is centred on the full width of the bill. The three copy lines
+(ORIGINAL / DUPLICATE / TRIPLICATE) are positioned out of the normal flow at the top right,
+so they no longer push the title off centre — it now sits on the exact centre line, which a
+test asserts to within 2px.
+
 ## Page size
 
 **A4 portrait**, 8 mm margins, enforced by `@page { size: A4 portrait; margin: 8mm }`.
@@ -232,7 +237,7 @@ pip install playwright && playwright install chromium
 python test_e2e.py
 ```
 
-**133/133 checks pass.** What they cover:
+**136/136 checks pass.** What they cover:
 
 | | |
 |---|---|
@@ -246,7 +251,7 @@ python test_e2e.py
 | H | sample data loads; amount-in-words at 2.5 lakh, 1 crore, 10 crore and 1000 crore |
 | I | served over http: manifest valid, icons reachable, service worker active, and the app still loads **and calculates** with the network switched off |
 | J | the Enter key starts a new line in the multi-line boxes and on the printed bill; Enter does nothing in single-line boxes; the bill still fits one page |
-| K | font and size changes apply and persist, every size scales together, the bold hierarchy is correct, classic mode restores the heavy bold, reset works, and the bill still fits one A4 page at the largest size |
+| K | font and size changes apply and persist, every size scales together, the bold hierarchy is correct, classic mode restores the heavy bold, reset works, TAX INVOICE is centred on the bill to within 2px, and the bill still fits one A4 page at the largest size |
 
 On a machine where the already-downloaded Chromium is a newer revision than the one the
 `playwright` package pins, point the tests at it instead of downloading another copy:
