@@ -40,8 +40,11 @@ from the **Saved Bills** tab.
 
 ## Download the .exe (easiest for the shop)
 
-**[Download RTGS Bill.exe](../../releases/latest)** — about 8 MB, no installer, no admin
-rights. Put it on the Desktop and double-click it.
+**[Download RTGS Bill.exe](https://github.com/sandhiya-s86/vmb-bill/releases/latest/download/RTGS.Bill.exe)**
+— about 8 MB, no installer, no admin rights. Put it on the Desktop and double-click it.
+
+Step-by-step instructions for setting it up on another laptop, including moving existing
+bills across: **[INSTALL.md](INSTALL.md)**.
 
 It opens in its own window with no address bar or tabs, like an ordinary program, and
 **works with no internet**.
